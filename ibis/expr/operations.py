@@ -16,6 +16,8 @@ import operator
 import six
 import itertools
 
+import toolz
+
 from ibis.expr.types import TableColumn  # noqa
 
 from ibis.expr.datatypes import HasSchema, Schema
@@ -1649,11 +1651,10 @@ class Selection(TableNode, HasSchema):
         self.sort_keys = [to_sort_key(self.table, k)
                           for k in util.promote_list(sort_keys)]
 
-        self.predicates = list(
-            itertools.chain.from_iterable(
-                map(L.flatten_predicate, predicates or [])
-            )
-        )
+        self.predicates = list(toolz.concat(map(
+            L.flatten_predicate,
+            predicates if predicates is not None else []
+        )))
 
         dependent_exprs = clean_exprs + self.sort_keys
 
