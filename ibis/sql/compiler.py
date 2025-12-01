@@ -10,6 +10,8 @@ import six
 
 from six import StringIO
 
+import toolz
+
 import ibis
 import ibis.common as com
 import ibis.util as util
@@ -18,9 +20,9 @@ import ibis.expr.format as fmt
 import ibis.expr.analysis as L
 import ibis.expr.analytics as analytics
 import ibis.expr.operations as ops
-
 import ibis.sql.transforms as transforms
 
+from ibis.compat import map
 
 @six.add_metaclass(abc.ABCMeta)
 class DML(object):
@@ -919,11 +921,10 @@ def _adapt_expr(expr):
 
 class Union(DML):
 
-    def __init__(self, left_table, right_table, expr, context, distinct=False):
+    def __init__(self, tables, expr, context, distincts):
         self.context = context
-        self.left = left_table
-        self.right = right_table
-        self.distinct = distinct
+        self.tables = tables
+        self.distincts = distincts
         self.table_set = expr
         self.filters = []
 
@@ -949,15 +950,13 @@ class Union(DML):
             return 'SELECT *\nFROM {}'.format(ref)
         return self.context.get_compiled_expr(expr)
 
-    @property
-    def keyword(self):
-        return 'UNION' if self.distinct else 'UNION ALL'
+    @staticmethod
+    def keyword(distinct):
+        return 'UNION' if distinct else 'UNION ALL'
 
     def compile(self):
         self._extract_subqueries()
 
-        left_set = self.format_relation(self.left)
-        right_set = self.format_relation(self.right)
         extracted = self.format_subqueries()
 
         buf = []
@@ -965,8 +964,14 @@ class Union(DML):
         if extracted:
             buf.append('WITH {}'.format(extracted))
 
-        buf += [left_set, self.keyword, right_set]
-
+        buf.extend(
+            toolz.interleave(
+                (
+                    map(self.format_relation, self.tables),
+                    map(self.keyword, self.distincts)
+                )
+            )
+        )
         return '\n'.join(buf)
 
 
