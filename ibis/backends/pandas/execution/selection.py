@@ -9,7 +9,7 @@ from typing import List, Optional
 
 import pandas as pd
 from multipledispatch import Dispatcher
-from toolz import compose, concat, concatv, unique
+from toolz import compose, concat, concatv, unique, first
 
 import ibis.expr.operations as ops
 import ibis.expr.types as ir
@@ -203,7 +203,7 @@ def remap_overlapping_column_names(table_op, root_table, data_columns):
     ]
 
     return {
-        col_names.pop(): final_name
+        first(col_names): final_name
         for col_names, final_name in column_names
         if col_names
     }
