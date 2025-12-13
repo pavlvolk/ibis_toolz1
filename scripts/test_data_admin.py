@@ -13,14 +13,17 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
+import io
 import getpass
 import os
 import shutil
 import tempfile
+import tarfile
 import os.path as osp
 from os.path import join as pjoin
 from subprocess import check_call
 
+import requests
 from click import group, option
 import sqlalchemy as sa
 from sqlalchemy import create_engine
@@ -108,14 +111,22 @@ def is_udf_loaded(con):
     return False
 
 
-def dnload_ibis_test_data_from_s3(local_path):
-    url = 'https://{0}.s3.amazonaws.com/{1}'.format(
-        IBIS_TEST_DATA_S3_BUCKET, IBIS_TEST_DATA_TARBALL)
-    cmd = 'cd {0} && wget -q {1} && tar -xzf {2}'.format(
-        local_path, url, TARBALL_NAME)
-    check_call(cmd, shell=True)
-    data_dir = pjoin(local_path, IBIS_TEST_DATA_LOCAL_DIR)
-    print('Downloaded {0} and unpacked it to {1}'.format(url, data_dir))
+def dnload_ibis_test_data_from_s3(
+    local_path,
+    bucket=IBIS_TEST_DATA_S3_BUCKET,
+    tarball=IBIS_TEST_DATA_TARBALL
+):
+    url = 'https://{}.s3.amazonaws.com/{}'.format(bucket, tarball)
+    resp = requests.get(url, stream=True)
+    resp.raise_for_status()
+    tarball_path = os.path.join(local_path, TARBALL_NAME)
+    with open(tarball_path, 'wb') as f:
+        for chunk in resp.iter_content(io.DEFAULT_BUFFER_SIZE):
+            f.write(chunk)
+    with tarfile.TarFile(tarball_path, mode='rb') as f:
+        f.extractall(local_path)
+    data_dir = os.path.join(local_path, IBIS_TEST_DATA_LOCAL_DIR)
+    print('Downloaded {} and unpacked it to {}'.format(url, data_dir))
     return data_dir
 
 
