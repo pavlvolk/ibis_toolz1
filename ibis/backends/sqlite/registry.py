@@ -72,9 +72,7 @@ def _default_cast_impl(arg, from_, to, translator=None):
 
 def _strftime_int(fmt):
     def translator(t, op):
-        # TODO(kszucs): avoid expr roundtrip, should be done in rewrite phase
-        new_expr = op.arg.to_expr().strftime(fmt).cast(dt.int32)
-        return t.translate(new_expr.op())
+        return sa.cast(sa.func.strftime(fmt, t.translate(op.arg)), sa.INT)
 
     return translator
 
